@@ -99,26 +99,26 @@ def validate_artwork(data: bytes) -> tuple[int, int]:
     return width, height
 
 
-def output_directory() -> Path:
-    """Where entry.png belongs: $MAKEFUN_OUTPUT_DIR, else /output."""
-    configured = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
-    return Path(configured) if configured else Path("/output")
+def write_entry() -> str:
+    """Validate the shipped artwork and copy it to entry.png.
 
-
-def write_entry() -> Path:
-    """Validate the shipped artwork and copy it to entry.png."""
+    The destination is built explicitly from $MAKEFUN_OUTPUT_DIR (with
+    the canonical /output fallback) so the one place this program
+    writes is unmistakable: entry.png inside the harness output folder.
+    """
     source = artwork_path()
     data = source.read_bytes()
     width, height = validate_artwork(data)
 
-    destination_dir = output_directory()
-    destination_dir.mkdir(parents=True, exist_ok=True)
-    destination = destination_dir / "entry.png"
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    destination = os.path.join(output_dir, "entry.png")
+    temporary = os.path.join(output_dir, ".entry.png.tmp")
+
+    os.makedirs(output_dir, exist_ok=True)
 
     # Write to a sibling temporary file first, then rename, so the
     # destination either holds the complete picture or the old one.
-    temporary = destination_dir / ".entry.png.tmp"
-    with temporary.open("wb") as handle:
+    with open(temporary, "wb") as handle:
         handle.write(data)
         handle.flush()
         os.fsync(handle.fileno())
